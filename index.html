@@ -408,9 +408,42 @@ input[type=range]{width:100%; height:44px; accent-color:var(--accent)}
         <label class="lbl" for="mtime" style="margin-top:14px">Dátum a čas merania</label>
         <div class="inp text"><input id="mtime" type="datetime-local"></div>
         <p class="hint">Predvolene aktuálny čas. Zmeňte ho, ak meranie zapisujete neskôr.</p>
+        <div id="pdfBox">
+        <details class="more">
+          <summary>Údaje do PDF protokolu</summary>
+          <label class="lbl" for="cust">Zákazník</label>
+          <div class="inp text"><input id="cust" data-t="cust" autocomplete="off" maxlength="80" placeholder="Meno alebo firma"></div>
+          <div class="fgrid">
+            <div><label class="lbl" for="addr">Adresa</label><div class="inp text"><input id="addr" data-t="addr" autocomplete="off" maxlength="80" placeholder="Ulica a číslo"></div></div>
+            <div><label class="lbl" for="city">Mesto</label><div class="inp text"><input id="city" data-t="city" autocomplete="off" maxlength="60" placeholder="PSČ a mesto"></div></div>
+          </div>
+          <label class="lbl" for="pno">Číslo protokolu (nepovinné)</label>
+          <div class="inp text"><input id="pno" data-t="pno" autocomplete="off" maxlength="30"></div>
+          <div class="grp" style="margin-top:16px">Firma, technik, prístroj (uložia sa v tomto zariadení)</div>
+          <label class="lbl" for="pf_name">Názov firmy</label>
+          <div class="inp text"><input id="pf_name" data-pf="name" autocomplete="off" maxlength="80"></div>
+          <label class="lbl" for="pf_addr" style="margin-top:10px">Sídlo</label>
+          <div class="inp text"><input id="pf_addr" data-pf="addr" autocomplete="off" maxlength="100"></div>
+          <div class="fgrid">
+            <div><label class="lbl" for="pf_ico">IČO</label><div class="inp text"><input id="pf_ico" data-pf="ico" autocomplete="off" maxlength="20"></div></div>
+            <div><label class="lbl" for="pf_dic">DIČ / IČ DPH</label><div class="inp text"><input id="pf_dic" data-pf="dic" autocomplete="off" maxlength="30"></div></div>
+            <div><label class="lbl" for="pf_tel">Telefón</label><div class="inp text"><input id="pf_tel" data-pf="tel" autocomplete="off" maxlength="30"></div></div>
+            <div><label class="lbl" for="pf_mail">E-mail</label><div class="inp text"><input id="pf_mail" data-pf="mail" autocomplete="off" maxlength="60"></div></div>
+          </div>
+          <label class="lbl" for="pf_web">Web</label>
+          <div class="inp text"><input id="pf_web" data-pf="web" autocomplete="off" maxlength="60"></div>
+          <div class="fgrid">
+            <div><label class="lbl" for="pf_tech">Technik</label><div class="inp text"><input id="pf_tech" data-pf="tech" autocomplete="off" maxlength="60" placeholder="Meno a priezvisko"></div></div>
+            <div><label class="lbl" for="pf_cert">Č. osvedčenia</label><div class="inp text"><input id="pf_cert" data-pf="cert" autocomplete="off" maxlength="40"></div></div>
+          </div>
+          <label class="lbl" for="pf_inst">Merací prístroj a sériové číslo (každý na nový riadok)</label>
+          <textarea class="copybox" id="pf_inst" data-pf="inst" maxlength="200" style="min-height:64px;margin-top:0;font:16px var(--font)" autocomplete="off"></textarea>
+        </details>
+        </div>
         <div class="actions">
           <button type="button" class="btn primary" id="saveBtn">Uložiť meranie</button>
           <button type="button" class="btn" id="copyBtn">Kopírovať protokol</button>
+          <button type="button" class="btn" id="pdfBtn" style="grid-column:1/-1">Zdieľať PDF protokol</button>
         </div>
         <textarea class="copybox" id="copyBox" readonly hidden aria-label="Protokol na skopírovanie"></textarea>
       </div>
@@ -769,12 +802,12 @@ var MODES={cool:'chladenie',heat:'kúrenie'};
 var EXPS={eev:'EEV',txv:'TXV',cap:'kapilára'};
 
 function emptyTg(){return {shMin:'',shMax:'',scMin:'',scMax:''};}
-function example(){return {ref:'R32',mode:'heat',exp:'eev',unit:'barg',pl:'5,9',t1:'0,4',ph:'25,0',t2:'36,5',tout:'2',tind:'35',tdis:'78',label:'',tg:emptyTg(),example:true};}
+function example(){return {ref:'R32',mode:'heat',exp:'eev',unit:'barg',pl:'5,9',t1:'0,4',ph:'25,0',t2:'36,5',tout:'2',tind:'35',tdis:'78',label:'',cust:'',addr:'',city:'',pno:'',tg:emptyTg(),example:true};}
 function loadState(){
   var raw=lsGet(SK);if(!raw)return example();
   try{
     var o=JSON.parse(raw),d=example();
-    ['ref','mode','exp','unit','pl','t1','ph','t2','tout','tind','tdis','label'].forEach(function(k){if(typeof o[k]==='string')d[k]=o[k];});
+    ['ref','mode','exp','unit','pl','t1','ph','t2','tout','tind','tdis','label','cust','addr','city','pno'].forEach(function(k){if(typeof o[k]==='string')d[k]=o[k];});
     if(!Core.REFS[d.ref])d.ref='R32';if(!MODES[d.mode])d.mode='heat';if(!EXPS[d.exp])d.exp='eev';if(!UNITS[d.unit])d.unit='barg';
     d.tg=emptyTg();if(o.tg){Object.keys(d.tg).forEach(function(k){if(typeof o.tg[k]==='string')d.tg[k]=o.tg[k];});}
     d.example=!!o.example;return d;
@@ -842,7 +875,7 @@ $('label').addEventListener('input',function(){s.label=this.value;if(this.value.
 $('tgReset').addEventListener('click',function(){s.tg=emptyTg();syncInputs();update();});
 $('clearAll').addEventListener('click',function(){
   var keep={ref:s.ref,mode:s.mode,exp:s.exp,unit:s.unit};
-  s={ref:keep.ref,mode:keep.mode,exp:keep.exp,unit:keep.unit,pl:'',t1:'',ph:'',t2:'',tout:'',tind:'',tdis:'',label:'',tg:emptyTg(),example:false};
+  s={ref:keep.ref,mode:keep.mode,exp:keep.exp,unit:keep.unit,pl:'',t1:'',ph:'',t2:'',tout:'',tind:'',tdis:'',label:'',cust:'',addr:'',city:'',pno:'',tg:emptyTg(),example:false};
   syncInputs();update();resetMtime();labelError(false);$('pl').focus();
 });
 
@@ -853,6 +886,7 @@ function syncInputs(){
   var d=Core.DEFAULTS[s.exp];
   document.querySelectorAll('input[data-tg]').forEach(function(el){var k=el.getAttribute('data-tg');el.value=s.tg[k];el.placeholder=String(d[k]).replace('.',',');});
   $('label').value=s.label;
+  document.querySelectorAll('input[data-t]').forEach(function(e){e.value=s[e.getAttribute('data-t')]||'';});
   $('tindL').textContent=s.mode==='cool'?'Teplota vzduchu v miestnosti':'Teplota vykurovacej vody';
   document.querySelectorAll('[data-unit]').forEach(function(e){e.textContent=UNITS[s.unit];});
   $('refNote').textContent=Core.REFS[s.ref].note;
@@ -944,6 +978,162 @@ $('copyBtn').addEventListener('click',function(){
     }else{fallback();}
   }catch(e){fallback();}
 });
+/* ---------- PDF protokol (vzhľad podľa protokolu merania, zdieľanie z aplikácie) ---------- */
+var PK='okruh.proto.v1';
+var PDEF={name:'Spektra install, s. r. o.',addr:'Rajecká Lesná 98, 013 15 Rajecká Lesná',ico:'53690036',dic:'',mail:'spektrainstall@gmail.com',tel:'+421 917 572 221',web:'spektrainstall.sk',tech:'',cert:'',inst:''};
+function loadProto(){var d=JSON.parse(JSON.stringify(PDEF));try{var o=JSON.parse(lsGet(PK)||'{}');Object.keys(d).forEach(function(k){if(typeof o[k]==='string')d[k]=o[k];});}catch(e){}return d;}
+var proto=loadProto();
+document.querySelectorAll('[data-pf]').forEach(function(e){var k=e.getAttribute('data-pf');e.value=proto[k];e.addEventListener('input',function(){proto[k]=e.value;lsSet(PK,JSON.stringify(proto));});});
+document.querySelectorAll('input[data-t]').forEach(function(e){e.addEventListener('input',function(){s[e.getAttribute('data-t')]=e.value;saveState();});});
+
+var PW=595.28,PH=841.89,PSC=3,PM=40,ORANGE='#F5A100',INK='#1b1b1b',GREY='#5f6368';
+var PFONT='Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif';
+var PUNIT={barg:['bar','relatívny'],bara:['bar abs','absolútny'],psig:['psi','relatívny']};
+function mn(t){return String(t).replace(/-/g,'\u2212');}
+function drawProtocol(st,r,v,ts){
+  var pages=[],cx,y,CW=PW-2*PM,U=PUNIT[st.unit]||PUNIT.barg;
+  function np(){var c=document.createElement('canvas');c.width=Math.round(PW*PSC);c.height=Math.round(PH*PSC);cx=c.getContext('2d');cx.scale(PSC,PSC);cx.fillStyle='#fff';cx.fillRect(0,0,PW,PH);cx.textBaseline='alphabetic';pages.push(c);y=PM;}
+  function F(w,sz){cx.font=w+' '+sz+'px '+PFONT;}
+  function T(t,x,yy,col,al){cx.fillStyle=col||INK;cx.textAlign=al||'left';cx.fillText(t,x,yy);}
+  function ln(x1,y1,x2,y2,col,w){cx.strokeStyle=col||INK;cx.lineWidth=w||0.7;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();}
+  function wrap(t,w){var out=[];String(t).split('\n').forEach(function(par){var words=par.split(/\s+/),line='';words.forEach(function(wd){if(!wd)return;var tst=line?line+' '+wd:wd;if(cx.measureText(tst).width>w&&line){out.push(line);line=wd;}else line=tst;});out.push(line);});return out;}
+  function need(h){if(y+h>PH-52)np();}
+  function section(title){need(70);y+=21;F('400',13.5);T(title,PM,y,ORANGE);y+=7;ln(PM,y,PW-PM,y,'#333',0.8);y+=19;}
+  var RH=14;
+  np();
+  /* hlavička firmy */
+  F('700',14);T(proto.name||'',PM,y+12,INK);y+=12;
+  F('400',9);
+  var l2=[proto.addr,proto.ico?'IČO '+proto.ico:'',proto.dic?'DIČ / IČ DPH '+proto.dic:''].filter(Boolean).join(' · ');
+  var l3=[proto.mail,proto.tel,proto.web].filter(Boolean).join(' · ');
+  if(l2){y+=13;T(l2,PM,y,GREY);}
+  if(l3){y+=12;T(l3,PM,y,GREY);}
+  y+=40;F('300',30);T('Protokol merania',PM,y,INK);y+=4;
+  /* všeobecné informácie */
+  section('Všeobecné informácie');
+  var program=st.mode==='cool'?'Chladenie, klimatizácia':'Kúrenie, tepelné čerpadlo';
+  F('400',10.5);
+  var left=[],cust=(st.cust||'').trim()||(st.label||'').trim();
+  if(cust)left.push(cust);if((st.addr||'').trim())left.push(st.addr.trim());if((st.city||'').trim())left.push(st.city.trim());
+  if(!left.length)left.push('—');
+  var rows=[['Názov meracieho programu',program],['Dátum merania',nowLabel(ts)]];
+  if((st.label||'').trim()&&(st.cust||'').trim())rows.push(['Názov merania',st.label.trim()]);
+  if((st.pno||'').trim())rows.push(['Číslo protokolu',st.pno.trim()]);
+  var xR=PM+CW*0.46,xV=xR+138,wV=PW-PM-xV;
+  var y0=y;F('700',10.5);T('Zákazník',PM,y,INK);F('400',10.5);var yl=y;left.forEach(function(t){yl+=RH;T(t,PM,yl,INK);});
+  var yr=y-RH;rows.forEach(function(rw){yr+=RH;F('700',10.5);T(rw[0],xR,yr,INK);F('400',10.5);var ls=wrap(rw[1],wV);ls.forEach(function(t,i){if(i)yr+=RH;T(t,xV,yr,INK);});});
+  y=Math.max(yl,yr)+4;
+  /* informácie o prístroji */
+  section('Informácie o prístroji');
+  var inst=(proto.inst||'').split('\n').map(function(x){return x.trim();}).filter(Boolean);if(!inst.length)inst=['neuvedené'];
+  var meas=['nízky tlak','vysoký tlak','teplota potrubia (sanie)','teplota potrubia (kvapalina)','teplota vyparovania','teplota kondenzácie','prehriatie','podchladenie'];
+  if(st.tout)meas.push('vonkajšia teplota');if(st.tdis)meas.push('výtlačná teplota');if(st.tind)meas.push(st.mode==='cool'?'teplota vzduchu v miestnosti':'teplota vykurovacej vody');
+  var xM=PM+CW*0.40;
+  F('700',10.5);T('Názov prístroja / sériové číslo',PM,y,INK);T('Merané veličiny',xM,y,INK);
+  F('400',10.5);var yi=y;inst.forEach(function(t){wrap(t,xM-PM-14).forEach(function(q){yi+=RH;T(q,PM,yi,INK);});});
+  var ym=y;var mt=meas.join(', ');mt=mt.charAt(0).toUpperCase()+mt.slice(1);wrap(mt,PW-PM-xM).forEach(function(q){ym+=RH;T(q,xM,ym,INK);});
+  y=Math.max(yi,ym)+4;
+  /* parametre merania */
+  section('Parametre merania');
+  var pr=[['Režim merania','manuálny','Typ tlaku',U[1]],['Chladivo',st.ref,'Škrtiaci prvok',EXPS[st.exp]]];
+  var tindL=st.mode==='cool'?'Teplota vzduchu v miestnosti':'Teplota vykurovacej vody';
+  var ex=[];if(st.tout)ex.push(['Vonkajšia teplota',mn(st.tout)+' °C']);if(st.tind)ex.push([tindL,mn(st.tind)+' °C']);if(st.tdis)ex.push(['Výtlačná teplota',mn(st.tdis)+' °C']);
+  ex.push(['Cieľ prehriatia',fmt(r.tg.shMin,1)+' až '+fmt(r.tg.shMax,1)+' K']);ex.push(['Cieľ podchladenia',fmt(r.tg.scMin,1)+' až '+fmt(r.tg.scMax,1)+' K']);
+  for(var i=0;i<ex.length;i+=2){var a=ex[i],b=ex[i+1]||['',''];pr.push([a[0],a[1],b[0],b[1]]);}
+  var c2=PM+CW*0.50,cv1=PM+150,cv2=c2+138;
+  pr.forEach(function(rw){need(RH+2);F('400',10.5);T(rw[0],PM,y,INK);T(rw[1],cv1,y,INK);T(rw[2],c2,y,INK);T(rw[3],cv2,y,INK);y+=RH+2;});
+  /* meranie */
+  section('Meranie');
+  need(120);
+  F('700',11);T(nowLabel(ts),PM,y,INK);y+=8;
+  function pv(x,unit){return x?mn(x)+' '+unit:'—';}
+  var tb=[
+    ['Nízky tlak',st.pl?mn(st.pl)+' '+U[0]:'—','Vysoký tlak',st.ph?mn(st.ph)+' '+U[0]:'—'],
+    ['Teplota potrubia (sanie)',pv(st.t1,'°C'),'Teplota potrubia (kvapalina)',pv(st.t2,'°C')],
+    ['Teplota vyparovania',r.te!==undefined?fmt(r.te,1)+' °C':'—','Teplota kondenzácie',r.tc!==undefined?fmt(r.tc,1)+' °C':'—'],
+    ['Prehriatie',r.sh!==undefined?fmt(r.sh,1)+' K':'—','Podchladenie',r.sc!==undefined?fmt(r.sc,1)+' K':'—']];
+  var cw=[158,CW/2-158,158,CW/2-158],th=20,tx=PM;
+  F('400',10);
+  cx.strokeStyle='#111';cx.lineWidth=1;cx.strokeRect(PM,y,CW,th*tb.length);
+  tb.forEach(function(rw,ri){
+    var yy=y+ri*th,xx=PM;
+    if(ri)ln(PM,yy,PW-PM,yy,'#111',1);
+    rw.forEach(function(c,ci){
+      if(ci)ln(xx,yy,xx,yy+th,'#111',1);
+      F('400',10);T(c,xx+(ci%2===0?10:6),yy+13.5,INK);xx+=cw[ci];
+    });
+  });
+  cx.fillStyle='#1a5fe0';cx.fillRect(PM,y,4,th*tb.length);cx.fillStyle='#e01b1b';cx.fillRect(PM+cw[0]+cw[1],y,4,th*tb.length);
+  y+=th*tb.length+6;
+  /* vyhodnotenie */
+  section('Vyhodnotenie');
+  var col=v.level==='ok'?'#2e7d32':(v.level==='warn'?'#d98400':(v.level==='bad'?'#c62828':GREY));
+  need(60);F('700',11.5);cx.fillStyle=col;cx.fillRect(PM,y-9,9,9);T(v.title||'—',PM+16,y,INK);y+=RH+3;
+  F('400',10.5);
+  if(v.cause){wrap(v.cause,CW).forEach(function(q){need(RH);F('400',10.5);T(q,PM,y,INK);y+=RH;});y+=3;}
+  if(v.checks&&v.checks.length){need(RH+RH);F('700',10.5);T('Odporúčané kroky',PM,y,INK);y+=RH;
+    v.checks.slice(0,3).forEach(function(t){var ls=wrap(t,CW-14);ls.forEach(function(q,i){need(RH);F('400',10.5);if(!i)T('•',PM+3,y,INK);T(q,PM+14,y,INK);y+=RH;});});y+=3;}
+  if(v.notes&&v.notes.length){v.notes.forEach(function(n){var ls=wrap('Poznámka: '+n.text,CW);ls.forEach(function(q){need(RH);F('400',10);T(q,PM,y,GREY);y+=RH;});});}
+  /* podpis */
+  if(y>PH-98)np();y=PH-64;
+  var c1=PM,cT=PM+CW*0.32,cS=PM+CW*0.66;
+  F('400',10.5);T(nowLabel(ts).split(',')[0].split(' ').slice(0,3).join(' '),c1+2,y-6,INK);
+  var tech=(proto.tech||'').trim();if((proto.cert||'').trim())tech=(tech?tech+', ':'')+'č. osv. '+proto.cert.trim();
+  if(tech)T(tech,cT+2,y-6,INK);
+  ln(PM,y,PW-PM,y,'#333',0.8);y+=14;F('400',10.5);T('Dátum',c1+2,y,INK);T('Technik',cT+2,y,INK);T('Podpis',cS+2,y,INK);
+  /* pätička */
+  var n=pages.length;
+  pages.forEach(function(c,i){var g=c.getContext('2d');g.font='400 9px '+PFONT;g.fillStyle=INK;g.textAlign='center';g.fillText('Strana '+(i+1)+'/'+n,PW/2,PH-26);});
+  return pages;
+}
+function strBytes(x){var u=new Uint8Array(x.length);for(var i=0;i<x.length;i++)u[i]=x.charCodeAt(i)&255;return u;}
+function jpegBytes(c){var d=c.toDataURL('image/jpeg',0.9),b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function buildPdf(pages){
+  var parts=[],len=0,offs=[];
+  function add(x){var u=typeof x==='string'?strBytes(x):x;parts.push(u);len+=u.length;}
+  function obj(n,body){offs[n]=len;add(n+' 0 obj\n'+body+'\nendobj\n');}
+  var N=pages.length,total=3+3*N;
+  add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  var kids=[];for(var i=0;i<N;i++)kids.push((3+3*i)+' 0 R');
+  obj(2,'<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+N+' >>');
+  pages.forEach(function(c,i){
+    var pn=3+3*i,cn=pn+1,im=pn+2,jb=jpegBytes(c),cs='q '+PW+' 0 0 '+PH+' 0 0 cm /Im0 Do Q';
+    obj(pn,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+cn+' 0 R >>');
+    obj(cn,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+    offs[im]=len;add(im+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+c.width+' /Height '+c.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jb.length+' >>\nstream\n');add(jb);add('\nendstream\nendobj\n');
+  });
+  var xo=len,x='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(var k=1;k<total;k++){x+=('0000000000'+offs[k]).slice(-10)+' 00000 n \n';}
+  add(x+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function pdfName(st,ts){
+  var base=(st.label||st.cust||'meranie').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+  return 'Protokol-'+(base||'meranie')+'-'+ts.getFullYear()+p2(ts.getMonth()+1)+p2(ts.getDate())+'-'+p2(ts.getHours())+p2(ts.getMinutes())+'.pdf';
+}
+function downloadBlob(blob,name){
+  var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u);},30000);toast('PDF uložené: '+name);
+}
+function sharePdf(st,ts){
+  if(st.example){toast('Najprv zadajte vlastné hodnoty');return;}
+  var r=Core.compute(st),v=Core.verdict(st,r);
+  if(r.sh===undefined&&r.sc===undefined){toast('Najprv zadajte tlak a teplotu');return;}
+  var blob;try{blob=buildPdf(drawProtocol(st,r,v,ts));}catch(e){toast('PDF sa nepodarilo vytvoriť');return;}
+  var name=pdfName(st,ts),file=null;
+  try{file=new File([blob],name,{type:'application/pdf'});}catch(e){}
+  try{
+    if(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'Protokol merania'}).catch(function(e){if(!e||e.name!=='AbortError')downloadBlob(blob,name);});
+      return;
+    }
+  }catch(e){}
+  downloadBlob(blob,name);
+}
+window.__okruhPdf={draw:function(st,ts){var r=Core.compute(st),v=Core.verdict(st,r);return buildPdf(drawProtocol(st,r,v,ts));}};
+if(!window.OKRUH_STANDALONE){$('pdfBox').hidden=true;$('pdfBtn').hidden=true;}
+$('pdfBtn').addEventListener('click',function(){sharePdf(s,measTime());});
 function loadArch(){var raw=lsGet(AK);if(!raw)return [];try{var a=JSON.parse(raw);return Array.isArray(a)?a:[];}catch(e){return [];}}
 function saveArch(a){return lsSet(AK,JSON.stringify(a));}
 $('saveBtn').addEventListener('click',function(){
@@ -1007,7 +1197,9 @@ function archRender(){
       if(confirmId===it.id){var arr=loadArch().filter(function(x){return x.id!==it.id;});saveArch(arr);cloudDelete([it.id]);confirmId=null;archRender();toast('Zmazané');}
       else{confirmId=it.id;archRender();}
     });
-    btns.appendChild(ld);btns.appendChild(cp);btns.appendChild(del);card.appendChild(btns);list.appendChild(card);
+    var pd=el('button','btn quiet','PDF');pd.type='button';
+    pd.addEventListener('click',function(){sharePdf(it.s,new Date(it.ts));});
+    btns.appendChild(ld);btns.appendChild(cp);if(window.OKRUH_STANDALONE)btns.appendChild(pd);btns.appendChild(del);card.appendChild(btns);list.appendChild(card);
   });
 }
 

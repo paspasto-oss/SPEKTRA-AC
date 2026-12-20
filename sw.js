@@ -1,4 +1,4 @@
-var CACHE='okruh-v2';
+var CACHE='okruh-v3';
 var ASSETS=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
 var FB='https://www.gstatic.com/firebasejs/';
 self.addEventListener('install',function(e){
