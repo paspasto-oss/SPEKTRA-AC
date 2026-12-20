@@ -1,13 +1,11 @@
-// Konfigurácia synchronizácie archívu (Firebase). Postup je v README, časť "Synchronizácia archívu".
-// Kým je hodnota null, aplikácia funguje len s archívom v zariadení.
-// Po nastavení Firebase sem vložte konfiguráciu webovej aplikácie, napríklad:
-//
-// window.FIREBASE_CONFIG = {
-//   apiKey: "...",
-//   authDomain: "nazov-projektu.firebaseapp.com",
-//   projectId: "nazov-projektu",
-//   storageBucket: "nazov-projektu.firebasestorage.app",
-//   messagingSenderId: "...",
-//   appId: "..."
-// };
-window.FIREBASE_CONFIG = null;
+// Konfigurácia synchronizácie archívu (Firebase projekt spektra-ac).
+// Kľúč apiKey nie je tajný. Dáta chránia prihlásenie a pravidlá Firestore (firestore.rules).
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDMxXWmT4jqx0WdedQelcG1TyDSuryxDu4",
+  authDomain: "spektra-ac.firebaseapp.com",
+  projectId: "spektra-ac",
+  storageBucket: "spektra-ac.firebasestorage.app",
+  messagingSenderId: "366977213416",
+  appId: "1:366977213416:web:b098386a9d66831cf0ba5d",
+  measurementId: "G-41C55Q85GY"
+};
