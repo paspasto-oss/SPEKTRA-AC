@@ -14,6 +14,10 @@ Mobilná servisná aplikácia pre chladenie a tepelné čerpadlá. Zo zadaných 
 
 Aplikácia je jeden súbor `index.html` bez závislostí a bez zostavovania. Otvorte ho v prehliadači alebo ho nasaďte ako statickú stránku (GitHub Pages, Vercel, Netlify).
 
+## Inštalácia na mobil
+
+Stránka je aplikácia PWA: v Chrome na Androide zvoľte ⋮ → **Inštalovať aplikáciu** (alebo **Pridať na plochu**), v Safari na iPhone **Zdieľať → Pridať na plochu**. Aplikácia sa potom otvára na celú obrazovku a po prvom načítaní funguje aj bez internetu. Súbory v repozitári: `index.html`, `manifest.webmanifest`, `sw.js` a ikony `icon*.png` a `icon.svg`.
+
 ## Obmedzenia
 
 - Tabuľky tlak–teplota sú orientačné, pre čisté chladivá bez teplotného sklzu v rozsahu −40 až +60 °C.
