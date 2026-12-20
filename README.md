@@ -42,7 +42,7 @@ Poznámky:
 
 Na karte **Meranie** tlačidlo **Zdieľať PDF protokol** vytvorí jednostranový protokol (vzhľad: Všeobecné informácie, Informácie o prístroji, Parametre merania, Meranie, Vyhodnotenie, podpis) a otvorí zdieľanie v mobile (WhatsApp, e-mail, Disk...). Ak zariadenie zdieľanie súborov nepodporuje, PDF sa stiahne. V **Archíve** je pri každom meraní tlačidlo **PDF**.
 
-V časti **Údaje do PDF protokolu** sa vypĺňa zákazník, adresa, číslo protokolu, údaje firmy (predvyplnené Spektra install, s logom v hlavičke), technik a merací prístroj so sériovým číslom. Údaje firmy, technika a prístroja sa pamätajú v zariadení. PDF je obrázok strany (text sa v ňom nedá označiť). Zákazník a adresa sa ukladajú spolu s meraním.
+V časti **Údaje do PDF protokolu** sa vypĺňa zákazník, adresa, číslo protokolu, údaje firmy (predvyplnené Spektra install, s logom v hlavičke, technik Pavol Pastorek, pečiatka a podpis v dolnej časti), technik a merací prístroj so sériovým číslom. Údaje firmy, technika a prístroja sa pamätajú v zariadení. PDF je obrázok strany (text sa v ňom nedá označiť). Zákazník a adresa sa ukladajú spolu s meraním.
 
 ## Obmedzenia
 
