@@ -226,6 +226,12 @@ input[type=range]{width:100%; height:44px; accent-color:var(--accent)}
 .legend i.l{background:var(--low)} .legend i.h{background:var(--high)} .legend i.bl{background:var(--low); opacity:.3; height:10px} .legend i.bh{background:var(--high); opacity:.3; height:10px}
 .chart-t{font:600 15px var(--font); margin:14px 0 4px}
 .chart-t:first-of-type{margin-top:0}
+.req{font-weight:400; color:var(--faint)}
+.err{color:var(--bad); font-size:13.5px; font-weight:500; margin:6px 0 0}
+.inp.invalid{border-color:var(--bad)}
+.inp.text input[type=datetime-local]{font:500 16px var(--mono)}
+.arch-top time{font:600 14px var(--mono); color:var(--fg)}
+.arch-meta{display:block; font-size:13px; color:var(--muted); margin-top:2px}
 .nav{position:fixed; left:0; right:0; bottom:0; z-index:20; display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
   background:var(--surface); border-top:1px solid var(--line);
   padding:6px max(12px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))}
@@ -394,8 +400,12 @@ input[type=range]{width:100%; height:44px; accent-color:var(--accent)}
       <div class="card verdict" id="verdict" aria-live="polite"></div>
 
       <div class="card">
-        <label class="lbl" for="label">Označenie merania (nepovinné)</label>
-        <div class="inp text"><input id="label" inputmode="text" autocomplete="off" maxlength="80" placeholder="Zákazník, jednotka, miesto"></div>
+        <label class="lbl" for="label">Názov merania <span class="req">(povinný pri ukladaní)</span></label>
+        <div class="inp text"><input id="label" inputmode="text" autocomplete="off" maxlength="80" placeholder="Zákazník, jednotka, miesto" aria-describedby="labelErr"></div>
+        <p class="err" id="labelErr" role="alert" hidden>Zadajte názov merania, aby ste ho našli v archíve.</p>
+        <label class="lbl" for="mtime" style="margin-top:14px">Dátum a čas merania</label>
+        <div class="inp text"><input id="mtime" type="datetime-local"></div>
+        <p class="hint">Predvolene aktuálny čas. Zmeňte ho, ak meranie zapisujete neskôr.</p>
         <div class="actions">
           <button type="button" class="btn primary" id="saveBtn">Uložiť meranie</button>
           <button type="button" class="btn" id="copyBtn">Kopírovať protokol</button>
@@ -817,12 +827,20 @@ document.querySelectorAll('button[data-sign]').forEach(function(b){
     el.value=v;s[k]=v;s.example=false;update();el.focus();
   });
 });
-$('label').addEventListener('input',function(){s.label=this.value;saveState();});
+var mtimeEdited=false;
+function p2(n){return (n<10?'0':'')+n;}
+function toLocalInput(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());}
+function resetMtime(){mtimeEdited=false;$('mtime').value=toLocalInput(new Date());}
+function measTime(){var v=$('mtime').value,d=(mtimeEdited&&v)?new Date(v):new Date();return isNaN(d.getTime())?new Date():d;}
+$('mtime').addEventListener('input',function(){mtimeEdited=true;});
+setInterval(function(){if(!mtimeEdited&&document.activeElement!==$('mtime'))$('mtime').value=toLocalInput(new Date());},20000);
+function labelError(on){$('labelErr').hidden=!on;$('label').parentNode.classList.toggle('invalid',on);$('label').setAttribute('aria-invalid',on?'true':'false');}
+$('label').addEventListener('input',function(){s.label=this.value;if(this.value.trim())labelError(false);saveState();});
 $('tgReset').addEventListener('click',function(){s.tg=emptyTg();syncInputs();update();});
 $('clearAll').addEventListener('click',function(){
   var keep={ref:s.ref,mode:s.mode,exp:s.exp,unit:s.unit};
   s={ref:keep.ref,mode:keep.mode,exp:keep.exp,unit:keep.unit,pl:'',t1:'',ph:'',t2:'',tout:'',tind:'',tdis:'',label:'',tg:emptyTg(),example:false};
-  syncInputs();update();$('pl').focus();
+  syncInputs();update();resetMtime();labelError(false);$('pl').focus();
 });
 
 function syncInputs(){
@@ -900,7 +918,7 @@ function protocol(st,r,v,ts){
   var g=r.tg,L=[];
   L.push('MERANIE CHLADIACEHO OKRUHU');
   L.push('Dátum: '+nowLabel(ts));
-  if(st.label)L.push('Označenie: '+st.label);
+  if(st.label)L.push('Názov: '+st.label);
   L.push('Chladivo: '+st.ref+' · režim: '+MODES[st.mode]+' · škrtiaci prvok: '+EXPS[st.exp]);
   L.push('');
   L.push('Nízky tlak: '+(st.pl||'—')+' '+UNITS[st.unit]+' · teplota sania: '+(st.t1||'—')+' °C');
@@ -915,7 +933,7 @@ function protocol(st,r,v,ts){
   return L.join('\n');
 }
 $('copyBtn').addEventListener('click',function(){
-  var txt=protocol(s,last.r,last.v,new Date()),box=$('copyBox');
+  var txt=protocol(s,last.r,last.v,measTime()),box=$('copyBox');
   function fallback(){box.hidden=false;box.value=txt;box.focus();box.select();toast('Označený text skopírujte ručne');}
   try{
     if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -928,12 +946,18 @@ function saveArch(a){return lsSet(AK,JSON.stringify(a));}
 $('saveBtn').addEventListener('click',function(){
   var r=last.r,v=last.v;
   if(r.sh===undefined&&r.sc===undefined){toast('Najprv zadajte tlak a teplotu');return;}
-  var ts=new Date(),a=loadArch();
-  var snap=JSON.parse(JSON.stringify(s));snap.example=false;
-  a.unshift({id:ts.getTime()+'-'+Math.floor(Math.random()*1000),ts:ts.toISOString(),s:snap,
+  var name=(s.label||'').trim();
+  if(!name){labelError(true);toast('Zadajte názov merania');$('label').focus();return;}
+  var ts=measTime(),a=loadArch();
+  var snap=JSON.parse(JSON.stringify(s));snap.example=false;snap.label=name;
+  a.unshift({id:Date.now()+'-'+Math.floor(Math.random()*1000),ts:ts.toISOString(),s:snap,
     res:{sh:r.sh===undefined?null:r.sh,sc:r.sc===undefined?null:r.sc,te:r.te===undefined?null:r.te,tc:r.tc===undefined?null:r.tc,level:v.level,title:v.title}});
+  a.sort(function(x,y){return new Date(y.ts)-new Date(x.ts);});
   if(a.length>200)a=a.slice(0,200);
-  if(saveArch(a)){toast('Uložené do archívu');}else{toast('Úložisko prehliadača nie je dostupné. Skopírujte protokol.');}
+  if(saveArch(a)){
+    toast('Uložené: '+name);
+    s.label='';$('label').value='';resetMtime();labelError(false);saveState();
+  }else{toast('Úložisko prehliadača nie je dostupné. Skopírujte protokol.');}
   archRender();
 });
 
@@ -954,8 +978,9 @@ function archRender(){
   tools.appendChild(clr);
   a.forEach(function(it){
     var card=el('div','arch-item'),top=el('div','arch-top'),left=el('div');
-    left.appendChild(el('b',null,it.s.label||(it.s.ref+' · '+MODES[it.s.mode])));
-    var tm=el('time',null,nowLabel(new Date(it.ts))+' · '+it.s.ref+' · '+MODES[it.s.mode]+' · '+EXPS[it.s.exp]);left.appendChild(tm);
+    left.appendChild(el('b',null,it.s.label||'Bez názvu'));
+    var tm=el('time',null,nowLabel(new Date(it.ts)));tm.setAttribute('datetime',it.ts);left.appendChild(tm);
+    left.appendChild(el('span','arch-meta',it.s.ref+' · '+MODES[it.s.mode]+' · '+EXPS[it.s.exp]));
     var pill=el('span','pill '+(it.res.level==='none'?'':it.res.level),it.res.title||LEVEL_TXT[it.res.level]);
     top.appendChild(left);top.appendChild(pill);card.appendChild(top);
     var vals=el('div','arch-vals');
@@ -966,7 +991,7 @@ function archRender(){
     var ld=el('button','btn quiet','Načítať');ld.type='button';
     ld.addEventListener('click',function(){
       var o=JSON.parse(JSON.stringify(it.s));o.example=false;s=o;
-      if(!s.tg)s.tg=emptyTg();syncInputs();update();show('meranie');toast('Meranie načítané');
+      if(!s.tg)s.tg=emptyTg();syncInputs();update();resetMtime();labelError(false);show('meranie');toast('Meranie načítané');
     });
     var cp=el('button','btn quiet','Kopírovať');cp.type='button';
     cp.addEventListener('click',function(){
@@ -1186,7 +1211,7 @@ function show(name,noHash){
 document.querySelector('.nav').addEventListener('click',function(e){var b=e.target.closest('button');if(b)show(b.getAttribute('data-view'));});
 window.addEventListener('hashchange',function(){show((location.hash||'').replace('#',''),true);});
 
-buildScen();buildSliders();syncInputs();update();ptRender();archRender();
+resetMtime();buildScen();buildSliders();syncInputs();update();ptRender();archRender();
 show((location.hash||'').replace('#','')||'meranie',true);
 })();
 </script>
