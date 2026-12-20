@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meranie okruhu">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>window.OKRUH_STANDALONE=true;</script>
+<script src="firebase-config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -501,9 +503,10 @@ input[type=range]{width:100%; height:44px; accent-color:var(--accent)}
     <section id="view-archiv" class="view stack" aria-label="Archív" hidden>
       <div class="card">
         <h2>Archív meraní</h2>
-        <p class="hint" style="margin:0">Merania sa ukladajú len v tomto prehliadači a zariadení. Pri zmene zariadenia alebo vymazaní údajov prehliadača zmiznú, preto dôležité merania skopírujte ako protokol.</p>
+        <p class="hint" style="margin:0" id="archNote">Merania sa ukladajú len v tomto prehliadači a zariadení. Pri zmene zariadenia alebo vymazaní údajov prehliadača zmiznú, preto dôležité merania skopírujte ako protokol.</p>
         <div style="margin-top:12px" id="archTools"></div>
       </div>
+      <div class="card" id="cloudBox" hidden></div>
       <div class="stack" id="archList"></div>
     </section>
 
@@ -956,7 +959,7 @@ $('saveBtn').addEventListener('click',function(){
   if(a.length>200)a=a.slice(0,200);
   if(saveArch(a)){
     toast('Uložené: '+name);
-    s.label='';$('label').value='';resetMtime();labelError(false);saveState();
+    s.label='';$('label').value='';resetMtime();labelError(false);saveState();cloudPush();
   }else{toast('Úložisko prehliadača nie je dostupné. Skopírujte protokol.');}
   archRender();
 });
@@ -971,9 +974,9 @@ function archRender(){
     var em=el('div','empty');em.appendChild(el('b',null,'Zatiaľ žiadne uložené merania'));
     em.appendChild(el('span',null,'Na karte Meranie zadajte údaje a stlačte Uložiť meranie.'));list.appendChild(em);return;
   }
-  var clr=el('button','btn quiet danger',confirmId==='all'?'Naozaj zmazať všetky?':'Zmazať všetky merania');clr.type='button';
+  var clr=el('button','btn quiet danger',confirmId==='all'?(Cloud.configured?'Naozaj zmazať všetky aj z cloudu?':'Naozaj zmazať všetky?'):'Zmazať všetky merania');clr.type='button';
   clr.addEventListener('click',function(){
-    if(confirmId==='all'){saveArch([]);confirmId=null;archRender();toast('Archív vymazaný');}else{confirmId='all';archRender();}
+    if(confirmId==='all'){cloudDelete(loadArch().map(function(x){return x.id;}));saveArch([]);confirmId=null;archRender();toast('Archív vymazaný');}else{confirmId='all';archRender();}
   });
   tools.appendChild(clr);
   a.forEach(function(it){
@@ -1001,11 +1004,102 @@ function archRender(){
     });
     var del=el('button','btn quiet danger',confirmId===it.id?'Naozaj zmazať?':'Zmazať');del.type='button';
     del.addEventListener('click',function(){
-      if(confirmId===it.id){var arr=loadArch().filter(function(x){return x.id!==it.id;});saveArch(arr);confirmId=null;archRender();toast('Zmazané');}
+      if(confirmId===it.id){var arr=loadArch().filter(function(x){return x.id!==it.id;});saveArch(arr);cloudDelete([it.id]);confirmId=null;archRender();toast('Zmazané');}
       else{confirmId=it.id;archRender();}
     });
     btns.appendChild(ld);btns.appendChild(cp);btns.appendChild(del);card.appendChild(btns);list.appendChild(card);
   });
+}
+
+/* ---------- synchronizácia archívu (Firebase, len verzia pre vlastnú stránku) ---------- */
+var Cloud={state:'off',configured:false,user:null,auth:null,db:null,unsub:null,pending:false,fromCache:true,last:'',err:'',busy:{},ask:false};
+var FBV='https://www.gstatic.com/firebasejs/10.12.2/',DK='okruh.delq.v1';
+function loadScript(src){return new Promise(function(res,rej){var e=document.createElement('script');e.src=src;e.async=false;e.onload=res;e.onerror=function(){rej(new Error('load '+src));};document.head.appendChild(e);});}
+function colRef(){return Cloud.db.collection('users').doc(Cloud.user.uid).collection('measurements');}
+function packItem(x){var c={};Object.keys(x).forEach(function(k){if(k!=='cloud')c[k]=x[k];});return {ts:x.ts,name:(x.s&&x.s.label)||'',data:JSON.stringify(c),updatedAt:Date.now()};}
+function delqGet(){try{var q=JSON.parse(lsGet(DK)||'[]');return Array.isArray(q)?q:[];}catch(e){return [];}}
+function cloudPush(){
+  if(!Cloud.user||!Cloud.db)return;
+  loadArch().forEach(function(x){
+    if(x.cloud||Cloud.busy[x.id])return;
+    Cloud.busy[x.id]=true;
+    colRef().doc(x.id).set(packItem(x)).then(function(){delete Cloud.busy[x.id];},function(){delete Cloud.busy[x.id];});
+  });
+}
+function cloudFlushDel(){
+  if(!Cloud.user||!Cloud.db)return;
+  delqGet().forEach(function(id){
+    colRef().doc(id).delete().then(function(){lsSet(DK,JSON.stringify(delqGet().filter(function(x){return x!==id;})));},function(){});
+  });
+}
+function cloudDelete(ids){
+  if(!Cloud.configured||!ids.length)return;
+  var q=delqGet();ids.forEach(function(id){if(q.indexOf(id)<0)q.push(id);});lsSet(DK,JSON.stringify(q));cloudFlushDel();
+}
+function onSnap(snap){
+  var dq=delqGet(),remote={},a=loadArch(),byId={},changed=false;
+  snap.forEach(function(d){if(dq.indexOf(d.id)>=0)return;try{remote[d.id]=JSON.parse(d.data().data);}catch(e){}});
+  a.forEach(function(x){byId[x.id]=x;});
+  Object.keys(remote).forEach(function(id){
+    if(!byId[id]){var it=remote[id];it.cloud=true;a.push(it);changed=true;}
+    else if(!byId[id].cloud){byId[id].cloud=true;changed=true;}
+  });
+  if(!snap.metadata.fromCache){a=a.filter(function(x){if(x.cloud&&!remote[x.id]){changed=true;return false;}return true;});}
+  if(changed){a.sort(function(x,y){return new Date(y.ts)-new Date(x.ts);});saveArch(a);archRender();}
+  Cloud.pending=!!snap.metadata.hasPendingWrites;Cloud.fromCache=!!snap.metadata.fromCache;Cloud.err='';
+  if(!Cloud.pending&&!Cloud.fromCache){var n=new Date();Cloud.last=p2(n.getHours())+':'+p2(n.getMinutes());}
+  cloudPush();cloudFlushDel();cloudRender();
+}
+function onUser(u){
+  if(Cloud.unsub){Cloud.unsub();Cloud.unsub=null;}
+  Cloud.user=u||null;Cloud.pending=false;Cloud.fromCache=true;Cloud.last='';Cloud.err='';Cloud.ask=false;
+  if(u){Cloud.unsub=colRef().onSnapshot(onSnap,function(e){Cloud.err=(e&&e.code)||'chyba';cloudRender();});}
+  cloudRender();
+}
+function cloudSignIn(){
+  var pr=new firebase.auth.GoogleAuthProvider();
+  Cloud.auth.signInWithPopup(pr).catch(function(e){
+    var c=(e&&e.code)||'';
+    if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'){Cloud.auth.signInWithRedirect(pr);}
+    else if(c==='auth/unauthorized-domain'){toast('Doménu pridajte vo Firebase: Authentication, Settings, Authorized domains');}
+    else if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request'){toast('Prihlásenie zlyhalo ('+(c||'chyba')+')');}
+  });
+}
+function cloudSignOut(){
+  saveArch(loadArch().filter(function(x){return !x.cloud;}));
+  Cloud.auth.signOut();archRender();
+}
+function cloudRender(){
+  var box=$('cloudBox'),note=$('archNote');
+  if(Cloud.state==='off'){box.hidden=true;return;}
+  box.hidden=false;box.textContent='';
+  box.appendChild(el('h2',null,'Synchronizácia'));
+  function line(t,cls){var p=el('p',cls||'hint',t);p.style.margin='0 0 12px';box.appendChild(p);}
+  note.textContent=Cloud.user?'Merania sa ukladajú do vášho súkromného cloudu a sú dostupné na všetkých zariadeniach, kde sa prihlásite.':'Merania sa ukladajú len v tomto prehliadači a zariadení. Pri zmene zariadenia alebo vymazaní údajov prehliadača zmiznú, preto dôležité merania skopírujte ako protokol.';
+  if(Cloud.state==='noconfig'){line('Synchronizácia medzi zariadeniami nie je nastavená. Postup je v súbore README v repozitári, v časti Synchronizácia archívu.');return;}
+  if(Cloud.state==='loading'){line('Načítavam synchronizáciu…');return;}
+  if(Cloud.state==='unavailable'){line('Synchronizácia nie je dostupná (bez internetu). Archív v tomto zariadení funguje a pri pripojení sa synchronizuje.');return;}
+  if(!Cloud.user){
+    line('Prihláste sa a archív sa uloží do vášho súkromného cloudu. Uvidíte ho na každom zariadení po prihlásení. Merania z tohto zariadenia sa nahrajú.');
+    var b=el('button','btn primary','Prihlásiť sa cez Google');b.type='button';b.style.width='100%';b.addEventListener('click',cloudSignIn);box.appendChild(b);return;
+  }
+  line('Prihlásený: '+(Cloud.user.email||Cloud.user.displayName||'účet Google'),'');
+  var st=Cloud.err?('Chyba synchronizácie ('+Cloud.err+'). '+(Cloud.err==='permission-denied'?'Skontrolujte pravidlá Firestore.':'')):(Cloud.pending?'Čaká na odoslanie (bez pripojenia alebo prebieha).':(Cloud.last?'Zosynchronizované o '+Cloud.last+'.':'Synchronizujem…'));
+  line(st,Cloud.err?'note bad':'hint');
+  if(Cloud.ask){line('Po odhlásení sa archív z cloudu z tohto zariadenia odstráni. Merania, ktoré sa ešte neodoslali, zostanú.','hint');}
+  var o=el('button','btn'+(Cloud.ask?' danger':''),Cloud.ask?'Naozaj odhlásiť':'Odhlásiť');o.type='button';o.style.width='100%';
+  o.addEventListener('click',function(){if(Cloud.ask){cloudSignOut();}else{Cloud.ask=true;cloudRender();}});box.appendChild(o);
+}
+function cloudInit(){
+  if(!window.OKRUH_STANDALONE){Cloud.state='off';return;}
+  var cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey){Cloud.state='noconfig';cloudRender();return;}
+  Cloud.configured=true;Cloud.state='loading';cloudRender();
+  loadScript(FBV+'firebase-app-compat.js').then(function(){return loadScript(FBV+'firebase-auth-compat.js');}).then(function(){return loadScript(FBV+'firebase-firestore-compat.js');}).then(function(){
+    firebase.initializeApp(cfg);Cloud.auth=firebase.auth();Cloud.db=firebase.firestore();
+    try{Cloud.db.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
+    Cloud.state='ready';Cloud.auth.onAuthStateChanged(onUser);cloudRender();
+  }).catch(function(){Cloud.state='unavailable';cloudRender();});
 }
 
 /* ---------- P–T tabuľka ---------- */
@@ -1211,7 +1305,7 @@ function show(name,noHash){
 document.querySelector('.nav').addEventListener('click',function(e){var b=e.target.closest('button');if(b)show(b.getAttribute('data-view'));});
 window.addEventListener('hashchange',function(){show((location.hash||'').replace('#',''),true);});
 
-resetMtime();buildScen();buildSliders();syncInputs();update();ptRender();archRender();
+resetMtime();buildScen();buildSliders();syncInputs();update();ptRender();archRender();cloudInit();
 show((location.hash||'').replace('#','')||'meranie',true);
 })();
 </script>

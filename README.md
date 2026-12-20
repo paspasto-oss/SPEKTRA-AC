@@ -18,6 +18,26 @@ Aplikácia je jeden súbor `index.html` bez závislostí a bez zostavovania. Otv
 
 Stránka je aplikácia PWA: v Chrome na Androide zvoľte ⋮ → **Inštalovať aplikáciu** (alebo **Pridať na plochu**), v Safari na iPhone **Zdieľať → Pridať na plochu**. Aplikácia sa potom otvára na celú obrazovku a po prvom načítaní funguje aj bez internetu. Súbory v repozitári: `index.html`, `manifest.webmanifest`, `sw.js` a ikony `icon*.png` a `icon.svg`.
 
+## Synchronizácia archívu
+
+Archív sa dá ukladať do súkromného cloudu (Firebase, plán Spark je zadarmo a nevyžaduje platobnú kartu) a čítať na každom zariadení po prihlásení cez Google. Meranie sa ukladá aj bez internetu a odošle sa po pripojení. Údaje vidí len prihlásený používateľ, ktorý ich vytvoril.
+
+1. Na <https://console.firebase.google.com> zvoľte **Add project**, zadajte názov a Google Analytics vypnite.
+2. **Build → Authentication → Get started → Sign-in method → Google → Enable**, vyberte e-mail podpory a uložte.
+3. V **Authentication → Settings → Authorized domains** pridajte doménu aplikácie (napríklad `spektra-ac.vercel.app`).
+4. **Build → Firestore Database → Create database**, poloha napríklad `eur3` (Európa), režim **Production**.
+5. V záložke **Rules** vložte obsah súboru `firestore.rules` a stlačte **Publish**.
+6. V **Project settings (ozubené koleso) → Your apps** zvoľte ikonu webu `</>`, zaregistrujte aplikáciu a skopírujte objekt `firebaseConfig`.
+7. V repozitári otvorte súbor `firebase-config.js`, nahraďte `window.FIREBASE_CONFIG = null;` skopírovanou konfiguráciou v tvare `window.FIREBASE_CONFIG = { ... };` a uložte (commit). Vercel stránku nasadí sám.
+8. V aplikácii otvorte **Archív** a stlačte **Prihlásiť sa cez Google**. Merania z tohto zariadenia sa nahrajú a na ďalších zariadeniach sa objavia po prihlásení.
+
+Poznámky:
+
+- Konfigurácia (`apiKey` a ďalšie) nie je tajná. Ochranu zabezpečujú pravidlá Firestore a prihlásenie.
+- Po odhlásení sa archív z cloudu z daného zariadenia odstráni, v cloude zostáva. Merania, ktoré sa ešte neodoslali, na zariadení zostanú.
+- Zmazanie merania sa prenesie do cloudu a na ostatné zariadenia.
+- Ak prihlásenie vráti chybu `unauthorized-domain`, doplňte doménu podľa kroku 3. Pri chybe `permission-denied` skontrolujte pravidlá z kroku 5.
+
 ## Obmedzenia
 
 - Tabuľky tlak–teplota sú orientačné, pre čisté chladivá bez teplotného sklzu v rozsahu −40 až +60 °C.
